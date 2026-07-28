@@ -1,6 +1,6 @@
 {
   "name": "@envi/version",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Shared build/version info for ENVI apps: readBuildInfo, a React version footer, and an Express-signature /api/version handler.",
   "license": "MIT",
   "files": [

@@ -31,7 +31,7 @@ export function VersionFooter(props: VersionFooterProps): React.ReactElement {
     );
   }
   const buildInfo = props.info ?? readBuildInfo(props.env);
-  const [copied, setCopied] = React.useState(false);
+  const [copyState, setCopyState] = React.useState<"idle" | "copied" | "failed">("idle");
 
   const handleClick = React.useCallback(() => {
     const stamp = [
@@ -45,14 +45,25 @@ export function VersionFooter(props: VersionFooterProps): React.ReactElement {
       navigator.clipboard
         .writeText(stamp)
         .then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
+          setCopyState("copied");
+          setTimeout(() => setCopyState("idle"), 2000);
         })
         .catch(() => {
-          /* clipboard permission denied — silently ignore, footer still shows the version */
+          // Clipboard write failed (e.g. permission denied) — surface it in
+          // the footer text instead of silently pretending it worked, so a
+          // tester does not believe a stamp was copied when nothing was.
+          setCopyState("failed");
+          setTimeout(() => setCopyState("idle"), 2000);
         });
     }
   }, [buildInfo]);
+
+  const label =
+    copyState === "copied"
+      ? "Skopiowano"
+      : copyState === "failed"
+        ? "Nie udało się skopiować"
+        : `wersja ${buildInfo.label}`;
 
   return (
     <button
@@ -68,7 +79,7 @@ export function VersionFooter(props: VersionFooterProps): React.ReactElement {
         padding: "4px 8px",
       }}
     >
-      {copied ? "Skopiowano" : `wersja ${buildInfo.label}`}
+      {label}
     </button>
   );
 }

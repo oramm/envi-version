@@ -57,16 +57,26 @@ function main() {
   }
 
   const commit = run(["rev-parse", "--short", "HEAD"]);
-  const now = new Date();
-  const isoDate = now.toISOString().slice(0, 10); // RRRR-MM-DD (UTC)
+
+  // The build date MUST come from HEAD's commit, not the wall clock — two
+  // builds of the same commit (e.g. a `gh run rerun` on a later day) must
+  // yield an identical number, because the number identifies the code, not
+  // the CI run. `%cI` is the committer date in the committer's own offset,
+  // so it is converted through `Date` (which normalises to UTC internally)
+  // before slicing — never sliced directly off the raw `%cI` string.
+  const committerDateIso = run(["log", "-1", "--format=%cI", "HEAD"]);
+  const commitDate = new Date(committerDateIso);
+  const isoDate = commitDate.toISOString().slice(0, 10); // RRRR-MM-DD (UTC)
   const dotDate = isoDate.replaceAll("-", "."); // RRRR.MM.DD
 
-  // Build ordinal N: number of commits reachable from HEAD since today
-  // 00:00 UTC. Same commit built twice on the same day yields the same N.
+  // Build ordinal N: number of commits reachable from HEAD since the
+  // commit date's 00:00 UTC. HEAD itself always counts (N=1 at minimum),
+  // so building the same commit twice — on the same day or a later one —
+  // yields the same N.
   const commitLog = run(["log", `--since=${isoDate}T00:00:00Z`, "--oneline", "HEAD"]);
   const commitCount = commitLog === "" ? 0 : commitLog.split("\n").length;
   const build = `${dotDate}.${commitCount}`;
-  const builtAt = now.toISOString();
+  const builtAt = new Date().toISOString();
 
   const lines = [
     `APP_RELEASE=${version}`,
