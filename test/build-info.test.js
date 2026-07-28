@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readBuildInfo } = require("../dist/build-info.js");
+const { readBuildInfo, toMajorMinor } = require("../dist/build-info.js");
 
 test("readBuildInfo returns the dev sentinel on empty env", () => {
   const info = readBuildInfo({});
@@ -56,4 +56,26 @@ test("readBuildInfo prefers browser (VITE_APP_*) vars over server (APP_*) vars w
     APP_BUILT_AT: "2026-07-28T09:00:00.000Z",
   });
   assert.equal(info.release, "5.0");
+});
+
+// Regression: a consuming app's package.json `version` must be valid
+// semver ("5.0.0"), not a hand-rolled "5.0" (not valid semver). readBuildInfo
+// used to pass `release` through verbatim, which forced every consuming
+// repo into an invalid package.json just to get a two-part label.
+test("toMajorMinor shortens a full semver string to MAJOR.MINOR", () => {
+  assert.equal(toMajorMinor("5.0.0"), "5.0");
+  assert.equal(toMajorMinor("3.0.0"), "3.0");
+  assert.equal(toMajorMinor("0.1.0"), "0.1");
+  assert.equal(toMajorMinor("5.0"), "5.0"); // already short: unchanged
+});
+
+test("readBuildInfo shortens release to MAJOR.MINOR even when package.json version is full semver (5.0.0)", () => {
+  const info = readBuildInfo({
+    APP_RELEASE: "5.0.0",
+    APP_BUILD: "2026.07.28.3",
+    APP_COMMIT: "f22af68",
+    APP_BUILT_AT: "2026-07-28T10:15:00.000Z",
+  });
+  assert.equal(info.release, "5.0");
+  assert.equal(info.label, "5.0 (2026.07.28.3)");
 });

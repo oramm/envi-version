@@ -55,9 +55,13 @@ In the **root** `package.json` of the system:
 
 ```json
 {
-  "version": "5.0"
+  "version": "5.0.0"
 }
 ```
+
+`package.json` `version` must stay valid semver (`5.0.0`, not `5.0`) — the library shortens it to
+`MAJOR.MINOR` internally for the label shown to users, so the file itself never needs a hand-rolled
+short form.
 
 Bump `MINOR` when a user-visible feature ships; bump `MAJOR` only on an owner decision. There is
 no `PATCH` — the build number covers that.
@@ -130,11 +134,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-shell">
       {children}
-      <VersionFooter />
+      <VersionFooter env={import.meta.env} />
     </div>
   );
 }
 ```
+
+`env` is required — there is no argument-less default. In a Vite app pass `import.meta.env`; in a
+Node/server context pass `process.env`. Omitting it used to silently render a fake "dev" version in
+the browser, because the library's own fallback only reads `process.env`, which does not exist in a
+Vite bundle.
+
+### Consumer tsconfig for subpath imports
+
+To import the `@envi/version/server` and `@envi/version/react` subpaths, the consuming project's
+`tsconfig.json` needs `"moduleResolution": "bundler"` or `"nodenext"`. The legacy `"node"`
+resolution does not understand the `exports` field and reports the subpath as unresolved.
 
 ### 6. `/api/version` in the API
 

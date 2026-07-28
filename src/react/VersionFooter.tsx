@@ -1,20 +1,36 @@
 import * as React from "react";
 import { readBuildInfo, type BuildInfo, type EnvSource } from "../build-info";
 
-export type VersionFooterProps = {
-  /** Pass a precomputed BuildInfo to skip env reading (e.g. in tests). */
-  info?: BuildInfo;
-  /** Env source forwarded to readBuildInfo when `info` is not given. */
-  env?: EnvSource;
-};
+/**
+ * Either a precomputed `info` (e.g. in tests) or an explicit `env` source
+ * (e.g. `import.meta.env` in a Vite app) is required — there is no
+ * argument-less default. `readBuildInfo()`'s own fallback only reads
+ * `process.env`, which does not exist in a browser bundle; omitting both
+ * props here used to silently render "<release> (dev)" on production
+ * (the bug that shipped with FIDman's first push). Making `env` required
+ * turns that into a compile error instead of a silent wrong answer.
+ */
+export type VersionFooterProps =
+  | { info: BuildInfo; env?: never }
+  | { info?: undefined; env: EnvSource };
 
 /**
  * Discreet footer showing "wersja <release> (<build>)". Click copies the
  * full stamp (release, build, commit, builtAt) to the clipboard so a
  * tester can paste it into a ticket.
  */
-export function VersionFooter({ info, env }: VersionFooterProps = {}): React.ReactElement {
-  const buildInfo = info ?? readBuildInfo(env);
+export function VersionFooter(props: VersionFooterProps): React.ReactElement {
+  if (props?.info === undefined && props?.env === undefined) {
+    // Defense in depth for callers that bypass the type system (plain JS,
+    // `as any`, spreading `{}`): fail loudly instead of silently reading
+    // `process.env` (undefined in a browser bundle) and rendering "dev".
+    throw new Error(
+      "@envi/version/react: VersionFooter requires an explicit `env` prop " +
+        "(e.g. env={import.meta.env}) or a precomputed `info` prop. " +
+        "Omitting both would silently show a fake 'dev' version in the browser."
+    );
+  }
+  const buildInfo = props.info ?? readBuildInfo(props.env);
   const [copied, setCopied] = React.useState(false);
 
   const handleClick = React.useCallback(() => {
